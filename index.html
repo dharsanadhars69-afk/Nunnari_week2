@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Hand landmarks prototype</title>
+<style>
+  #wrap { position: relative; width: 640px; height: 480px; }
+  video, canvas { position: absolute; left: 0; top: 0;
+                  width: 640px; height: 480px; transform: scaleX(-1); }
+</style>
+</head>
+<body>
+<button id="start">Start camera</button>
+<div id="wrap">
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="canvas" width="640" height="480"></canvas>
+</div>
+
+<script type="module">
+import { HandLandmarker, FilesetResolver, DrawingUtils } from
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs";
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+let handLandmarker;
+
+document.getElementById("start").onclick = async () => {
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm");
+  handLandmarker = await HandLandmarker.createFromOptions(vision, {
+    baseOptions: { modelAssetPath:
+      "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
+    runningMode: "VIDEO",
+    numHands: 1
+  });
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: true });
+  video.onloadeddata = loop;
+};
+
+let lastTime = -1;
+function loop() {
+  if (video.currentTime !== lastTime) {
+    lastTime = video.currentTime;
+    const result = handLandmarker.detectForVideo(video, performance.now());
+    ctx.clearRect(0, 0, 640, 480);
+    const draw = new DrawingUtils(ctx);
+    for (const hand of result.landmarks) {
+      draw.drawConnectors(hand, HandLandmarker.HAND_CONNECTIONS);
+      draw.drawLandmarks(hand);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
